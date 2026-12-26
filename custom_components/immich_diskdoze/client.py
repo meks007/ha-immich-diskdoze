@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import aiohttp
 
@@ -46,30 +46,59 @@ class ImmichClient:
         self.headers = {'x-api-key': api_key, 'Accept': 'application/json'}
 
     async def request(self, method: str, path: str, *, payload=None, binary=False):
+        url = self.host + '/api' + path
+        initial = urlsplit(url)
+        segments = initial.path.split('/')
+        allow_redirect = (method == 'GET' and binary and len(segments) >= 3
+                          and segments[-3] == 'assets' and valid_id(segments[-2])
+                          and segments[-1] == 'thumbnail'
+                          and parse_qs(initial.query).get('size') == ['fullsize'])
+        allowed_paths = {initial.path, initial.path.rsplit('/', 1)[0] + '/original'}
+        visited = {url}
         try:
-            async with self.session.request(
-                method, self.host + '/api' + path, headers=({**self.headers, 'Accept': 'image/*'} if binary else self.headers),
-                json=payload, timeout=aiohttp.ClientTimeout(total=45),
-                allow_redirects=False,
-            ) as response:
-                if response.status in (401, 403):
-                    raise AuthenticationError(f'Immich returned HTTP {response.status}; check API key and permissions')
-                if response.status != 200:
-                    raise ImmichError(f'Immich returned HTTP {response.status} for {path.split("?")[0]}')
-                if binary:
-                    if not response.content_type.startswith('image/'):
-                        raise ImmichError(f'Unexpected image content type: {response.content_type}')
-                    if response.content_length is not None and response.content_length > 30 * 1024 * 1024:
-                        raise ImmichError('Image exceeds the 30 MiB per-image limit')
-                    data = bytearray()
-                    async for chunk in response.content.iter_chunked(65536):
-                        data.extend(chunk)
-                        if len(data) > 30 * 1024 * 1024:
+            for _ in range(4):
+                async with self.session.request(
+                    method, url, headers=({**self.headers, 'Accept': 'image/*'} if binary else self.headers),
+                    json=payload, timeout=aiohttp.ClientTimeout(total=45),
+                    allow_redirects=False,
+                ) as response:
+                    if response.status in (301, 302, 303, 307, 308) and allow_redirect:
+                        location = response.headers.get('Location')
+                        if not location:
+                            raise ImmichError('Image redirect has no destination')
+                        target = urljoin(url, location)
+                        parts = urlsplit(target)
+                        default_ports = {'http': 80, 'https': 443}
+                        if (parts.scheme != initial.scheme or parts.hostname != initial.hostname
+                                or (parts.port or default_ports.get(parts.scheme)) != (initial.port or default_ports.get(initial.scheme))
+                                or parts.username is not None or parts.password is not None or parts.fragment
+                                or parts.path not in allowed_paths
+                                or (parts.path == initial.path and parse_qs(parts.query).get('size') != ['preview'])):
+                            raise ImmichError('Unsafe or unexpected image redirect rejected')
+                        if target in visited:
+                            raise ImmichError('Repeated image redirect')
+                        visited.add(target)
+                        url = target
+                        continue
+                    if response.status in (401, 403):
+                        raise AuthenticationError(f'Immich returned HTTP {response.status}; check API key and permissions (fullsize may require asset.download)')
+                    if response.status != 200:
+                        raise ImmichError(f'Immich returned HTTP {response.status} for {path.split("?")[0]}')
+                    if binary:
+                        if not response.content_type.startswith('image/'):
+                            raise ImmichError(f'Unexpected image content type: {response.content_type}')
+                        if response.content_length is not None and response.content_length > 30 * 1024 * 1024:
                             raise ImmichError('Image exceeds the 30 MiB per-image limit')
-                    if not data:
-                        raise ImmichError('Empty image')
-                    return bytes(data)
-                return await response.json(content_type=None)
+                        data = bytearray()
+                        async for chunk in response.content.iter_chunked(65536):
+                            data.extend(chunk)
+                            if len(data) > 30 * 1024 * 1024:
+                                raise ImmichError('Image exceeds the 30 MiB per-image limit')
+                        if not data:
+                            raise ImmichError('Empty image')
+                        return bytes(data)
+                    return await response.json(content_type=None)
+            raise ImmichError('Too many image redirects')
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             raise ImmichError(f'Communication with Immich failed: {type(err).__name__}') from err
 

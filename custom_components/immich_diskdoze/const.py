@@ -1,0 +1,15 @@
+"""Constants for Immich DiskDoze."""
+DOMAIN = "immich_diskdoze"
+CONF_SOURCE = "source"
+CONF_SOURCE_NAME = "source_name"
+CONF_INTERVAL = "interval"
+CONF_SYNC_HOURS = "sync_hours"
+CONF_ORDER = "order"
+CONF_RENDER = "render"
+CONF_SIZE = "size"
+FAVORITES = "favorites"
+DEFAULT_INTERVAL = 60
+DEFAULT_SYNC_HOURS = 24
+DEFAULT_ORDER = "random"
+DEFAULT_RENDER = "combine"
+DEFAULT_SIZE = "preview"

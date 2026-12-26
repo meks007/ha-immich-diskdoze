@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {"title": "Connect to Immich", "description": "Enter the Immich server URL and API key.", "data": {"host": "Immich URL", "api_key": "API key"}},
+      "source": {"title": "Choose photos", "data": {"source": "Album or favorites"}},
+      "reauth_confirm": {"title": "Update Immich API key", "data": {"api_key": "API key"}}
+    },
+    "error": {"invalid_url": "Enter a valid HTTP or HTTPS URL.", "invalid_auth": "The API key is invalid or is missing a required permission.", "cannot_connect": "Cannot contact Immich or read its response. Immich 3.2 or newer is required."},
+    "abort": {"already_configured": "This source is already configured for this server.", "reauth_successful": "The API key has been updated."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Slideshow settings",
+        "data": {"interval": "Image interval (seconds)", "sync_hours": "Sync interval (hours; 0 means startup only)", "order": "Selection order", "render": "Image layout", "size": "Immich rendition"},
+        "data_description": {"sync_hours": "Sync checks Immich for changes and may wake its disks."}
+      }
+    }
+  }
+}

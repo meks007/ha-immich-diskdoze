@@ -1,6 +1,9 @@
 {
   "domain": "immich_diskdoze",
   "name": "Immich DiskDoze",
+  "categories": [
+    "productivity_information.documents_photos"
+  ],
   "codeowners": [
     "@meks007"
   ],

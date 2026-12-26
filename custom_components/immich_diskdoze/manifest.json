@@ -1,0 +1,13 @@
+{
+  "domain": "immich_diskdoze",
+  "name": "Immich DiskDoze",
+  "version": "1.0.0",
+  "config_flow": true,
+  "documentation": "https://github.com/meks007/ha-immich-diskdoze",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "codeowners": [
+    "@meks007"
+  ],
+  "issue_tracker": "https://github.com/meks007/ha-immich-diskdoze/issues"
+}

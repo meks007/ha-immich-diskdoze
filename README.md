@@ -50,7 +50,7 @@ A photo frame shouldn't need to wake up your storage for every picture. DiskDoze
 
 - A recent Home Assistant version with config-entry background tasks and runtime data. The integration has not yet been tested on a live Home Assistant instance.
 - Immich **3.2 or newer**.
-- An Immich API key with **`album.read`**, **`asset.read`**, and **`asset.view`**. Album access is needed for the setup picker, even when choosing Favorites.
+- An Immich API key with **`album.read`**, **`asset.read`**, **`asset.view`**, and **`asset.download`**. Album access is needed for the setup picker, even when choosing Favorites. The `asset.download` permission is required for full-size images when Immich redirects to the original asset.
 - Enough free space on Home Assistant storage for the selected collection.
 
 ## Make it yours
@@ -87,18 +87,19 @@ fit_mode: contain
 
 The cache lives under `/config/.storage/immich_diskdoze/<entry-id>/<preview-or-fullsize>/`. Each entry and rendition is isolated. Switching renditions retains the old cache. Removed images and removed integration entries leave files behind; delete obsolete directories manually when no longer needed. There is **no automatic cache-size limit**. Cached photos are subject to your Home Assistant storage and backup privacy settings.
 
-The image entity exposes `cached_images`, `total_images`, `sync_status`, `last_sync`, and `asset_ids` attributes. `last_sync` resets on reload. If a download fails, the previous cached file is kept. The integration does not download original assets or play videos.
+The image entity exposes `cached_images`, `total_images`, `sync_status`, `last_sync`, and `asset_ids` attributes. `last_sync` resets on reload. If a download fails, the previous cached file is kept. Full-size requests can download original assets when Immich redirects to them, including their metadata. Images larger than 30 MiB are rejected. The integration does not play videos.
 
 ## Troubleshooting
 
 - **No pictures yet:** first sync is still in progress, the album is empty, or the API key is missing a required permission. Check the entity's `sync_status` and Home Assistant logs.
+- **Full-size images fail:** check for HTTP 302/403 errors, grant `asset.download`, and check the 30 MiB per-image limit. Full-size uses a separate cache and can take longer to preload.
 - **Immich is offline:** previously indexed cached pictures should keep rotating; a new cache needs an initial successful sync.
 - **Disk space is growing:** old entries and renditions are not removed automatically. Inspect the cache path above before deleting unused data.
 - **An image is not updated:** sync checks Immich's thumbnail hash, falling back to its update timestamp. Check Immich and the logs if the generated rendition or metadata has not changed.
 
 ## Development
 
-Offline unit tests use stubs and do not replace testing against a real Home Assistant and Immich installation:
+Local tests use stubs and simulated HTTP responses; they do not replace testing against a real Home Assistant and Immich installation:
 
 ```bash
 python3 -m unittest discover -s tests -v

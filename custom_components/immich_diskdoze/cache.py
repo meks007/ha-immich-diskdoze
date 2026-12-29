@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import tempfile
+import threading
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -12,11 +14,41 @@ from io import BytesIO
 from .client import valid_id
 
 
+class _EntryCacheState:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.removed = False
+
+
+_states_lock = threading.Lock()
+_states: dict[Path, _EntryCacheState] = {}
+
+
+def _entry_state(root: Path) -> _EntryCacheState:
+    with _states_lock:
+        return _states.setdefault(root, _EntryCacheState())
+
+
+def remove_entry_cache(root: str) -> None:
+    """Remove an entry's cache after any in-flight writes have finished."""
+    path = Path(root)
+    with _states_lock:
+        state = _states.setdefault(path, _EntryCacheState())
+        with state.lock:
+            state.removed = True
+            try:
+                shutil.rmtree(path)
+            except FileNotFoundError:
+                pass
+            del _states[path]
+
+
 class Cache:
     """One isolated directory per config entry and rendition."""
     def __init__(self, root: str, size: str):
         if size not in ('preview', 'fullsize'):
             raise ValueError('Invalid rendition')
+        self._state = _entry_state(Path(root))
         self.root = Path(root) / size
         self.index = self.root / 'index.json'
 
@@ -38,8 +70,11 @@ class Cache:
             return [], {}
 
     def save(self, assets: list[dict], versions: dict[str, str]) -> None:
-        self.root.mkdir(parents=True, exist_ok=True)
-        self._atomic(self.index, json.dumps({'version': 1, 'assets': assets, 'versions': versions}, separators=(',', ':')).encode())
+        with self._state.lock:
+            if self._state.removed:
+                return
+            self.root.mkdir(parents=True, exist_ok=True)
+            self._atomic(self.index, json.dumps({'version': 1, 'assets': assets, 'versions': versions}, separators=(',', ':')).encode())
 
     def exists(self, asset_id: str) -> bool:
         return self._file(asset_id).is_file() and self._file(asset_id).stat().st_size > 0
@@ -54,8 +89,11 @@ class Cache:
                 img.verify()
         except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as err:
             raise ValueError('Invalid or unsafe image') from err
-        self.root.mkdir(parents=True, exist_ok=True)
-        self._atomic(self._file(asset_id), data)
+        with self._state.lock:
+            if self._state.removed:
+                return
+            self.root.mkdir(parents=True, exist_ok=True)
+            self._atomic(self._file(asset_id), data)
 
     @staticmethod
     def _atomic(path: Path, data: bytes) -> None:

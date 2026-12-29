@@ -48,7 +48,7 @@ A photo frame shouldn't need to wake up your storage for every picture. DiskDoze
 
 ### Requirements
 
-- A recent Home Assistant version with config-entry background tasks and runtime data. The integration has not yet been tested on a live Home Assistant instance.
+- Home Assistant with config-entry background tasks and runtime data. Tested on Home Assistant 2026.12 with Immich 3.4.2: setup, sync, preview and full-size images, restart, and reauthentication.
 - Immich **3.2 or newer**.
 - An Immich API key with **`album.read`**, **`asset.read`**, **`asset.view`**, and **`asset.download`**. Album access is needed for the setup picker, even when choosing Favorites. The `asset.download` permission is required for full-size images when Immich redirects to the original asset.
 - Enough free space on Home Assistant storage for the selected collection.
@@ -85,7 +85,7 @@ fit_mode: contain
 2. **Sync:** the selected collection is checked against Immich. Missing or changed images are downloaded, with up to three downloads at a time.
 3. **Play:** slides are rendered from Home Assistant's local cache; rotation itself makes no Immich requests.
 
-The cache lives under `/config/.storage/immich_diskdoze/<entry-id>/<preview-or-fullsize>/`. Each entry and rendition is isolated. Switching renditions retains the old cache. Removed images and removed integration entries leave files behind; delete obsolete directories manually when no longer needed. There is **no automatic cache-size limit**. Cached photos are subject to your Home Assistant storage and backup privacy settings.
+The cache lives under `/config/.storage/immich_diskdoze/<entry-id>/<preview-or-fullsize>/`. Each entry and rendition is isolated. Switching renditions retains the old cache. Removing an integration entry deletes its cached photos for both renditions. Removed images and old rendition caches remain until the entry is removed; delete obsolete files manually if needed. There is **no automatic cache-size limit**. Cached photos are subject to your Home Assistant storage and backup privacy settings.
 
 The image entity exposes `cached_images`, `total_images`, `sync_status`, `last_sync`, and `asset_ids` attributes. `last_sync` resets on reload. If a download fails, the previous cached file is kept. Full-size requests can download original assets when Immich redirects to them, including their metadata. Images larger than 30 MiB are rejected. The integration does not play videos.
 
@@ -94,7 +94,7 @@ The image entity exposes `cached_images`, `total_images`, `sync_status`, `last_s
 - **No pictures yet:** first sync is still in progress, the album is empty, or the API key is missing a required permission. Check the entity's `sync_status` and Home Assistant logs.
 - **Full-size images fail:** check for HTTP 302/403 errors, grant `asset.download`, and check the 30 MiB per-image limit. Full-size uses a separate cache and can take longer to preload.
 - **Immich is offline:** previously indexed cached pictures should keep rotating; a new cache needs an initial successful sync.
-- **Disk space is growing:** old entries and renditions are not removed automatically. Inspect the cache path above before deleting unused data.
+- **Disk space is growing:** removed images and unused renditions remain cached until the integration entry is removed. Inspect the cache path above before deleting unused data.
 - **An image is not updated:** sync checks Immich's thumbnail hash, falling back to its update timestamp. Check Immich and the logs if the generated rendition or metadata has not changed.
 
 ## Development

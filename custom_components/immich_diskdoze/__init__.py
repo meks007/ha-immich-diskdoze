@@ -4,7 +4,9 @@ from homeassistant.const import CONF_API_KEY, CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .cache import remove_entry_cache
 from .client import ImmichClient
+from .const import DOMAIN
 
 PLATFORMS = [Platform.IMAGE]
 
@@ -23,3 +25,10 @@ async def _reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete both rendition caches when the integration is removed."""
+    await hass.async_add_executor_job(
+        remove_entry_cache, hass.config.path('.storage', DOMAIN, entry.entry_id)
+    )
